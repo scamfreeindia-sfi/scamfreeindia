@@ -85,7 +85,7 @@ export default function Chatbot() {
         setIsLoading(true)
 
         try {
-            const response = await fetch("https://scamfreeindia.com/api/scamfree/chat", {
+            const response = await fetch("https://scamfreeind.in/api/scamfree/chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
