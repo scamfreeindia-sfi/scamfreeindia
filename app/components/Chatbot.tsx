@@ -1,206 +1,270 @@
 "use client"
 
-import { useState, useSyncExternalStore } from "react"
-import type { FormEvent } from "react"
-
-const emptySubscribe = () => () => {}
+import Image from "next/image"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { Send, X } from "lucide-react"
 
 type ChatMessage = {
     role: "assistant" | "user"
-    text: string
-    link?: { label: string; href: string }
+    content: string
 }
 
-const suggestions = [    
-    "I want to speak with a lawyer",
+type ChatResponse = {
+    reply: string
+    lead_saved: boolean
+}
+
+function isChatResponse(value: unknown): value is ChatResponse {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        "reply" in value &&
+        typeof value.reply === "string" &&
+        "lead_saved" in value &&
+        typeof value.lead_saved === "boolean"
+    )
+}
+
+const quickActions = [
+    "I lost money in a scam",
+    "How do I report a scam?",
+    "What evidence should I collect?",
+    "I need legal help",
 ]
 
-function getReply(message: string): Omit<ChatMessage, "role"> {
-    const text = message.toLowerCase()
+const initialMessages: ChatMessage[] = [
+    {
+        role: "assistant",
+        content:
+            "Hi, I’m the ScamFree India chat assistant.",
+    },
+]
 
-    if (/lost money|sent money|transferred|paid|upi|bank|urgent|just happened/.test(text)) {
-        return {
-            text: "Act quickly: call your bank or payment provider, then dial India's cyber fraud helpline at and report it on the official portal. Keep transaction references and screenshots. Recovery is not guaranteed, so avoid anyone promising to get your money back for an upfront fee.",
-            link: { label: "Home", href: "/" },
-        }
-    }
-
-    if (/complaint|documents|prepare|evidence|report/.test(text)) {
-        return {
-            text: "Prepare a simple timeline, transaction IDs or UTRs, payment receipts, relevant messages, phone numbers or UPI IDs, and screenshots. Do not include passwords, OTPs, full card details, or account credentials in this chat.",
-            link: { label: "Read our complaint guide", href: "/services" },
-        }
-    }
-
-    if (/lawyer|legal|consult/.test(text)) {
-        return {
-            text: "You can request a consultation to discuss your situation with a legal professional. The consultation does not guarantee recovery or a particular outcome.",
-            link: { label: "Explore lawyer consultations", href: "/lawyer" },
-        }
-    }
-
-    if (/human|team|contact|person|talk/.test(text)) {
-        return {
-            text: "You can reach the ScamFree India team through the contact page. For an active financial cyber fraud, call your bank and 1930 first; this chat is not monitored in real time.",
-            link: { label: "Contact our team", href: "/contact" },
-        }
-    }
-
-    return {
-        text: "I can help with urgent fraud steps, complaint preparation, or finding a lawyer. Tell me which one you need, without sharing account details, passwords, or OTPs.",
-    }
-}
-
-function ChatbotIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-    return (
-        <svg
-            className={className}
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-        >
-            <path
-                fillRule="evenodd"
-                d="M10 2c-2.236 0-4.43.18-6.57.524C1.993 2.755 1 4.014 1 5.426v5.148c0 1.413.993 2.67 2.43 2.902 1.168.188 2.352.327 3.55.414.28.02.533.16.69.394L10 17.5l2.33-3.216a1.118 1.118 0 0 1 .69-.394c1.198-.087 2.382-.226 3.55-.414 1.437-.232 2.43-1.49 2.43-2.902V5.426c0-1.413-.993-2.67-2.43-2.902A41.289 41.289 0 0 0 10 2Zm0 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM6 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-                clipRule="evenodd"
-            />
-        </svg>
-    )
-}
+const fallbackReply =
+    "I couldn't connect to the chat service right now. Please try again in a moment or call 1930 for an active financial cyber fraud."
 
 export default function Chatbot() {
-    const isClient = useSyncExternalStore(
-        emptySubscribe,
-        () => true,
-        () => false
-    )
     const [isOpen, setIsOpen] = useState(false)
-    const [draft, setDraft] = useState("")
-    const [messages, setMessages] = useState<ChatMessage[]>([
-        {
-            role: "assistant",
-            text: "Hi, I can point you to practical next steps. What do you need help with?",
-        },
-    ])
+    const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
+    const [input, setInput] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+    const [hasStartedChat, setHasStartedChat] = useState(false)
+    const [leadSaved, setLeadSaved] = useState(false)
+    const inputRef = useRef<HTMLInputElement>(null)
+    const messageEndRef = useRef<HTMLDivElement>(null)
+    const requestInProgressRef = useRef(false)
+    const sessionIdRef = useRef("")
 
-    if (!isClient) {
-        return null
-    }
+    useEffect(() => {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+            sessionIdRef.current = crypto.randomUUID()
+        }
+    }, [])
 
-    function sendMessage(message: string) {
-        const trimmedMessage = message.trim()
-        if (!trimmedMessage) return
+    useEffect(() => {
+        if (isOpen) inputRef.current?.focus()
+    }, [isOpen])
 
-        setMessages((current) => [
-            ...current,
-            { role: "user", text: trimmedMessage },
-            { role: "assistant", ...getReply(trimmedMessage) },
-        ])
-        setDraft("")
+    useEffect(() => {
+        messageEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    }, [messages, isLoading, isOpen])
+
+    async function sendMessage(content: string) {
+        const trimmedContent = content.trim()
+        if (!trimmedContent || requestInProgressRef.current) return
+
+        const updatedMessages: ChatMessage[] = [
+            ...messages,
+            { role: "user", content: trimmedContent },
+        ]
+
+        requestInProgressRef.current = true
+        setHasStartedChat(true)
+        setMessages(updatedMessages)
+        setInput("")
+        setIsLoading(true)
+
+        try {
+            const response = await fetch("https://scamfreeindia.com/api/scamfree/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    source_page: window.location.href,
+                    session_id: sessionIdRef.current,
+                    messages: updatedMessages,
+                }),
+            })
+
+            const result: unknown = await response.json()
+            if (!isChatResponse(result)) {
+                throw new Error("Chat response did not match the expected format")
+            }
+
+            setMessages((currentMessages) => [
+                ...currentMessages,
+                { role: "assistant", content: result.reply },
+            ])
+            if (result.lead_saved) setLeadSaved(true)
+        } catch {
+            setMessages((currentMessages) => [
+                ...currentMessages,
+                { role: "assistant", content: fallbackReply },
+            ])
+        } finally {
+            requestInProgressRef.current = false
+            setIsLoading(false)
+        }
     }
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        sendMessage(draft)
+        void sendMessage(input)
     }
 
     return (
-        <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
-            {isOpen && (
-                <section
-                    aria-label="ScamFree India chat guide"
-                    className="flex h-[min(34rem,calc(100dvh-7rem))] w-[min(22rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-lg border border-brand-border bg-brand-section shadow-2xl shadow-black/40 animate-slide-up"
-                >
-                    <header className="flex items-center justify-between border-b border-brand-border bg-brand-card px-4 py-3">
-                        <div>
-                            <h2 className="text-sm font-bold text-white">ScamFree chat guide</h2>
-                            <p className="mt-0.5 text-xs text-brand-secondary">Automated guidance · not monitored live</p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setIsOpen(false)}
-                            aria-label="Close chat"
-                            className="flex h-9 w-9 items-center justify-center rounded-md text-xl leading-none text-brand-secondary transition hover:bg-white/10 hover:text-white"
-                        >
-                            x
-                        </button>
-                    </header>
-
-                    <div className="scrollbar-hidden flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-                        {messages.map((message, index) => (
-                            <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                                <div className={`max-w-[88%] rounded-md px-3 py-2.5 text-sm leading-relaxed ${message.role === "user" ? "bg-brand-blue text-white" : "bg-brand-card text-brand-primary"}`}>
-                                    <p>{message.text}</p>
-                                    {message.link && (
-                                        <a
-                                            href={message.link.href}
-                                            {...(message.link.href.startsWith("https://") ? { target: "_blank", rel: "noreferrer" } : {})}
-                                            className="mt-2 inline-flex font-semibold text-brand-green underline decoration-brand-green/50 underline-offset-4 hover:decoration-brand-green"
-                                        >
-                                            {message.link.label}
-                                        </a>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-
-                        {messages.length === 1 && (
-                            <div className="space-y-2 pt-1">
-                                {suggestions.map((suggestion) => (
-                                    <button
-                                        key={suggestion}
-                                        type="button"
-                                        onClick={() => sendMessage(suggestion)}
-                                        className="block w-full rounded-md border border-brand-border px-3 py-2 text-left text-xs leading-relaxed text-brand-primary transition hover:border-brand-green/70 hover:bg-brand-card"
-                                    >
-                                        {suggestion}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="flex gap-2 border-t border-brand-border p-3">
-                        <label className="sr-only" htmlFor="chat-message">Your message</label>
-                        <input
-                            id="chat-message"
-                            value={draft}
-                            onChange={(event) => setDraft(event.target.value)}
-                            maxLength={500}
-                            placeholder="Type a question..."
-                            className="min-w-0 flex-1 rounded-md border border-brand-border bg-brand-bg px-3 py-2.5 text-sm text-white placeholder:text-brand-secondary focus:border-brand-green focus:outline-none"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!draft.trim()}
-                            aria-label="Send message"
-                            className="rounded-md bg-brand-green px-4 py-2 text-sm font-bold text-brand-bg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            Send
-                        </button>
-                    </form>
-                </section>
-            )}
-
-            <button
-                type="button"
-                onClick={() => setIsOpen((open) => !open)}
-                aria-expanded={isOpen}
-                aria-label={isOpen ? "Close chat guide" : "Open chat guide"}
-                className="inline-flex min-h-12 items-center gap-2 rounded-md border border-brand-green/50 bg-brand-section px-4 py-3 text-sm font-bold text-white shadow-lg shadow-black/30 transition hover:border-brand-green hover:bg-brand-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+        <div className="fixed bottom-6 right-6 z-50">
+            <section
+                aria-label="ScamFree India chat"
+                aria-hidden={!isOpen}
+                role="dialog"
+                aria-modal="false"
+                className={`fixed bottom-24 right-6 flex h-[520px] w-[360px] max-h-[80vh] max-w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-brand-border bg-brand-bg text-brand-primary shadow-[0_16px_50px_-16px_rgba(0,0,0,0.55)] transition-all duration-200 ease-out motion-reduce:transition-none ${
+                    isOpen
+                        ? "pointer-events-auto visible translate-y-0 scale-100 opacity-100"
+                        : "pointer-events-none invisible translate-y-2 scale-[0.98] opacity-0"
+                }`}
             >
-                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-green text-xs font-black text-brand-bg">
-                    {isOpen ? (
-                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                    ) : (
-                        <ChatbotIcon className="h-3.5 w-3.5" />
+                <header className="flex shrink-0 items-center justify-between border-b border-brand-green/30 bg-brand-green px-5 py-4 text-brand-bg">
+                    <div className="flex items-center gap-3">
+                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/90 bg-white shadow-sm ring-2 ring-white/20">
+                            <Image
+                                src="/logo.png"
+                                alt=""
+                                width={44}
+                                height={44}
+                                className="h-full w-full object-cover"
+                            />
+                        </div>                        
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsOpen(false)}
+                        aria-label="Close chat"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-brand-bg/75 transition-colors hover:bg-brand-bg/10 hover:text-brand-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bg"
+                    >
+                        <X aria-hidden="true" size={18} />
+                    </button>
+                </header>
+
+                <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5" aria-live="polite" aria-relevant="additions text">
+                    {messages.map((message, index) => {
+                        const isUser = message.role === "user"
+                        return (
+                            <div key={`${message.role}-${index}`} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+                                <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                                    isUser
+                                        ? "rounded-br-md bg-brand-green text-brand-bg"
+                                        : "rounded-bl-md border border-brand-border bg-brand-card text-brand-primary"
+                                }`}>
+                                    {message.content}
+                                </p>
+                            </div>
+                        )
+                    })}
+
+                    {!hasStartedChat && (
+                        <div className="flex flex-wrap gap-2 pl-1">
+                            {quickActions.map((action) => (
+                                <button
+                                    key={action}
+                                    type="button"
+                                    onClick={() => void sendMessage(action)}
+                                    disabled={isLoading}
+                                    className="rounded-full border border-brand-border bg-brand-card px-3 py-2 text-left text-xs font-medium text-brand-primary transition-colors hover:border-brand-green/70 hover:bg-brand-section disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+                                >
+                                    {action}
+                                </button>
+                            ))}
+                        </div>
                     )}
-                </span>
-                Chat
-            </button>
+
+                    {isLoading && (
+                        <div className="flex justify-start" role="status" aria-label="Replying">
+                            <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-brand-border bg-brand-card px-4 py-3">
+                                <span className="sr-only">ScamFree India is typing</span>
+                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-secondary [animation-delay:-0.3s]" />
+                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-secondary [animation-delay:-0.15s]" />
+                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-secondary" />
+                            </div>
+                        </div>
+                    )}
+
+                    {leadSaved && (
+                        <div className="flex justify-center">
+                            <p className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-center text-xs text-emerald-300">
+                                <span aria-hidden="true">✓ </span>
+                                Your details have been shared with our team
+                            </p>
+                        </div>
+                    )}
+                    <div ref={messageEndRef} />
+                </div>
+
+                <form onSubmit={handleSubmit} className="flex shrink-0 items-center gap-2 border-t border-brand-border bg-brand-card p-3">
+                    <label className="sr-only" htmlFor="scamfree-chat-input">Type your message</label>
+                    <input
+                        ref={inputRef}
+                        id="scamfree-chat-input"
+                        type="text"
+                        value={input}
+                        onChange={(event) => setInput(event.target.value)}
+                        placeholder="Type your message..."
+                        autoComplete="off"
+                        maxLength={500}
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-brand-border bg-brand-bg px-3.5 text-sm text-brand-primary outline-none transition-colors placeholder:text-brand-secondary focus:border-brand-green/70 focus:ring-2 focus:ring-brand-green/15"
+                    />
+                    <button
+                        type="submit"
+                        disabled={isLoading || !input.trim()}
+                        aria-label="Send message"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-green text-brand-bg transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:bg-brand-border disabled:text-brand-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+                    >
+                        <Send aria-hidden="true" size={17} strokeWidth={1.8} />
+                    </button>
+                </form>
+            </section>
+
+            <div className="relative">
+                {!isOpen && (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-brand-green/25 animate-ping motion-reduce:animate-none" />
+                )}
+                <button
+                    type="button"
+                    onClick={() => setIsOpen((open) => !open)}
+                    aria-label={isOpen ? "Close chat" : "Open chat"}
+                    aria-expanded={isOpen}
+                    className={`relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full transition duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-green motion-reduce:transition-none ${
+                        isOpen
+                            ? "bg-brand-green text-brand-bg shadow-[0_10px_28px_-4px_rgba(255,165,0,0.45)]"
+                            : "border-2 border-brand-green bg-brand-card ring-4 ring-brand-green/15 shadow-[0_12px_32px_-4px_rgba(255,165,0,0.45)]"
+                    }`}
+                >
+                    {isOpen ? (
+                        <X aria-hidden="true" size={22} strokeWidth={1.8} />
+                    ) : (
+                        <Image
+                            src="/logo.png"
+                            alt=""
+                            width={64}
+                            height={64}
+                            className="h-full w-full object-cover"
+                        />
+                    )}
+                </button>
+                {!isOpen && (
+                    <span aria-hidden="true" className="pointer-events-none absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-brand-card" />
+                )}
+            </div>
         </div>
     )
 }
