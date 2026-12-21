@@ -6,8 +6,8 @@ import Image from 'next/image';
 import AdvisoryAction from '../components/AdvisoryAction';
 
 export const metadata: Metadata = {
-    title: "About Jaskaran Singh & Adv. G.S Cheema | ScamFree India",
-    description: "Meet Jaskaran Singh and Adv. G.S Cheema, the driving force behind ScamFree India. Discover our mission to protect Indian citizens from scams through awareness, legal guidance, and community support.",
+    title: "About Jaskaran Singh, Adv. G.S Cheema & Adv. Gaurav Charaya | ScamFree India",
+    description: "Meet Jaskaran Singh, Adv. G.S Cheema, and Adv. Gaurav Charaya, the driving force behind ScamFree India. Discover our mission to protect Indian citizens from scams through awareness, legal guidance, and community support.",
 };
 
 export default function AboutPage() {
@@ -19,14 +19,14 @@ export default function AboutPage() {
                 <div className="max-w-7xl mx-auto px-6">
                     {/* Hero / Leadership Section */}
                     <div className="mb-32">
-                        <div className="text-center space-y-6 max-w-4xl mx-auto mb-16 animate-slide-up">
+                        <div className="text-center space-y-6 max-w-5xl mx-auto mb-16 animate-slide-up">
                             <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-brand-blue/10 border border-brand-blue/30 text-brand-blue text-xs sm:text-sm font-bold uppercase tracking-widest backdrop-blur-md shadow-lg shadow-brand-blue/10">
                                 <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse"></span>
                                 Leadership &amp; Vision
                             </div>
 
-                            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-tight text-white">
-                                Meet <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-teal-400 to-emerald-400">Jaskaran Singh</span> &amp; <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">Adv. G.S Cheema</span>
+                            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight text-white">
+                                Meet <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-teal-400 to-emerald-400">Jaskaran Singh</span>, <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">Adv. G.S Cheema</span> &amp; <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 to-brand-blue">Adv. Gaurav Charaya</span>
                             </h1>
 
                             <p className="text-lg sm:text-xl md:text-2xl font-semibold text-brand-secondary max-w-2xl mx-auto">
@@ -35,13 +35,13 @@ export default function AboutPage() {
                         </div>
 
                         {/* Co-Founders / Leaders Profile Cards */}
-                        <div className="grid md:grid-cols-2 gap-8 lg:gap-12 max-w-5xl mx-auto mb-16">
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto mb-16">
                             {/* Jaskaran Singh Card */}
-                            <div className="group relative bg-brand-card/70 backdrop-blur-xl border border-brand-border rounded-[2.5rem] p-8 sm:p-10 transition-all duration-500 hover:border-brand-blue/50 hover:shadow-[0_20px_50px_rgba(59,130,246,0.15)] flex flex-col items-center text-center overflow-hidden">
+                            <div className="group relative bg-brand-card/70 backdrop-blur-xl border border-brand-border rounded-[2.5rem] p-8 transition-all duration-500 hover:border-brand-blue/50 hover:shadow-[0_20px_50px_rgba(59,130,246,0.15)] flex flex-col items-center text-center overflow-hidden">
                                 <div className="absolute top-0 right-0 w-48 h-48 bg-brand-blue/10 rounded-full blur-[70px] pointer-events-none -mr-20 -mt-20 group-hover:bg-brand-blue/20 transition-all"></div>
 
                                 <div className="relative mb-6">
-                                    <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-2xl overflow-hidden border-2 border-brand-blue/30 shadow-2xl group-hover:border-brand-blue transition-all duration-500 group-hover:scale-105">
+                                    <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-brand-blue/30 shadow-2xl group-hover:border-brand-blue transition-all duration-500 group-hover:scale-105">
                                         <Image
                                             src="/jaskaran.jpeg"
                                             alt="Jaskaran Singh - Founder of ScamFree India"
@@ -75,11 +75,11 @@ export default function AboutPage() {
                             </div>
 
                             {/* Adv. G.S Cheema Card */}
-                            <div className="group relative bg-brand-card/70 backdrop-blur-xl border border-brand-border rounded-[2.5rem] p-8 sm:p-10 transition-all duration-500 hover:border-emerald-500/50 hover:shadow-[0_20px_50px_rgba(16,185,129,0.15)] flex flex-col items-center text-center overflow-hidden">
+                            <div className="group relative bg-brand-card/70 backdrop-blur-xl border border-brand-border rounded-[2.5rem] p-8 transition-all duration-500 hover:border-emerald-500/50 hover:shadow-[0_20px_50px_rgba(16,185,129,0.15)] flex flex-col items-center text-center overflow-hidden">
                                 <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-[70px] pointer-events-none -mr-20 -mt-20 group-hover:bg-emerald-500/20 transition-all"></div>
 
                                 <div className="relative mb-6">
-                                    <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-2xl overflow-hidden border-2 border-emerald-500/30 shadow-2xl group-hover:border-emerald-400 transition-all duration-500 group-hover:scale-105">
+                                    <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-emerald-500/30 shadow-2xl group-hover:border-emerald-400 transition-all duration-500 group-hover:scale-105">
                                         <Image
                                             src="/cheema.jpeg"
                                             alt="Adv. G.S Cheema - Senior Legal Advisor"
@@ -110,6 +110,43 @@ export default function AboutPage() {
                                     <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-brand-secondary font-medium">Legal Guidance</span>
                                 </div>
                             </div>
+
+                            {/* Adv. Gaurav Charaya Card */}
+                            <div className="group relative bg-brand-card/70 backdrop-blur-xl border border-brand-border rounded-[2.5rem] p-8 transition-all duration-500 hover:border-teal-400/50 hover:shadow-[0_20px_50px_rgba(45,212,191,0.15)] flex flex-col items-center text-center overflow-hidden">
+                                <div className="absolute top-0 right-0 w-48 h-48 bg-teal-400/10 rounded-full blur-[70px] pointer-events-none -mr-20 -mt-20 group-hover:bg-teal-400/20 transition-all"></div>
+
+                                <div className="relative mb-6">
+                                    <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-teal-400/30 shadow-2xl group-hover:border-teal-300 transition-all duration-500 group-hover:scale-105 bg-white">
+                                        <Image
+                                            src="/gaurav.jpeg"
+                                            alt="Adv. Gaurav Charaya - Legal Advisor"
+                                            fill
+                                            className="object-cover object-top"
+                                        />
+                                    </div>
+                                    <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-[#121317] border border-teal-400/40 text-teal-300 text-xs font-black uppercase tracking-wider shadow-lg whitespace-nowrap">
+                                        Legal Expert
+                                    </div>
+                                </div>
+
+                                <h2 className="text-2xl sm:text-3xl font-black text-white mb-2 group-hover:text-teal-300 transition-colors">
+                                    Adv. Gaurav Charaya
+                                </h2>
+
+                                <p className="text-sm font-bold uppercase tracking-wider text-teal-300 mb-4">
+                                    Legal Advisor &amp; Advocate
+                                </p>
+
+                                <p className="text-brand-secondary text-base leading-relaxed mb-6">
+                                    Delivering strategic legal guidance and fraud recovery support to help individuals navigate cybercrime and financial disputes with confidence.
+                                </p>
+
+                                <div className="mt-auto flex flex-wrap gap-2 justify-center">
+                                    <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-brand-secondary font-medium">Legal Counsel</span>
+                                    <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-brand-secondary font-medium">Fraud Resolution</span>
+                                    <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-brand-secondary font-medium">Client Protection</span>
+                                </div>
+                            </div>
                         </div>
 
                         {/* Story & Philosophy Quote Box */}
@@ -126,7 +163,7 @@ export default function AboutPage() {
                                             "We established ScamFree India with a clear and focused mission: to protect individuals from digital frauds, demystify complex scams, and provide the immediate knowledge and direction needed to fight back."
                                         </p>
                                         <p className="text-xs uppercase tracking-widest text-brand-blue font-bold mt-3">
-                                            — Jaskaran Singh &amp; Adv. G.S Cheema
+                                            — Jaskaran Singh, Adv. G.S Cheema &amp; Adv. Gaurav Charaya
                                         </p>
                                     </div>
                                     <p>
