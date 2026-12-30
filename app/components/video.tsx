@@ -2,6 +2,10 @@
 
 import Image from "next/image"
 import { useState, useEffect } from "react"
+import { useNearViewport } from "../hooks/useNearViewport"
+import { VideoCardSkeleton } from "./Skeletons"
+
+const unsplash = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=640&q=75`
 
 interface VideoData {
     video_section_title: string[]
@@ -24,8 +28,10 @@ export default function Video() {
     const [isLoading, setIsLoading] = useState(true)
     const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 4
+    const [sectionRef, isNearViewport] = useNearViewport<HTMLElement>()
 
     useEffect(() => {
+        if (!isNearViewport) return
         const controller = new AbortController()
 
         const fetchData = async () => {
@@ -55,13 +61,13 @@ export default function Video() {
                     console.error("API Error fetching video section:", error)
                 }
             } finally {
-                setIsLoading(false)
+                if (!controller.signal.aborted) setIsLoading(false)
             }
         }
 
         fetchData()
         return () => controller.abort()
-    }, [])
+    }, [isNearViewport])
 
     const getYoutubeId = (url: string | null) => {
         if (!url) return null
@@ -79,7 +85,7 @@ export default function Video() {
             videos.push({
                 title: videoTitle,
                 url: videoUrl,
-                thumbnail: videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f",
+                thumbnail: videoId ? `https://i.ytimg.com/vi_webp/${videoId}/maxresdefault.webp` : unsplash("photo-1590283603385-17ffb3a7f29f"),
                 category: "LATEST CASE",
                 isShorts: videoUrl.includes('shorts')
             })
@@ -90,26 +96,26 @@ export default function Video() {
         {
             title: "₹601 Crore Penalty by SEBI!",
             url: "#",
-            thumbnail: "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f",
+            thumbnail: unsplash("photo-1590283603385-17ffb3a7f29f"),
             category: "PENALTY ALERT"
         },
         {
             title: "Exclusive: The Money Trail Revealed",
             url: "#",
-            thumbnail: "https://images.unsplash.com/photo-1554224155-1696413565d3",
+            thumbnail: unsplash("photo-1554224155-1696413565d3"),
             category: "EXCLUSIVE",
             isShorts: true
         },
         {
             title: "₹25,000 Crore Investment Scam",
             url: "#",
-            thumbnail: "https://images.unsplash.com/photo-1621416848440-2369dadaf355",
+            thumbnail: unsplash("photo-1621416848440-2369dadaf355"),
             category: "FRAUD FREE"
         },
         {
             title: "Cyber Security Awareness 2024",
             url: "#",
-            thumbnail: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b",
+            thumbnail: unsplash("photo-1550751827-4bd374c3f58b"),
             category: "SECURITY"
         }
     ]
@@ -124,7 +130,7 @@ export default function Video() {
     )
 
     return (
-        <section className="py-24 px-6 bg-[#0a0a0b] relative overflow-hidden" id="video">
+        <section ref={sectionRef} aria-busy={isLoading} className="py-24 px-6 bg-[#0a0a0b] relative overflow-hidden" id="video">
             <div className="absolute top-0 right-0 w-1/3 h-1/3 bg-blue-600/5 blur-[120px] rounded-full pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-1/4 h-1/4 bg-red-600/5 blur-[120px] rounded-full pointer-events-none" />
 
@@ -145,9 +151,9 @@ export default function Video() {
                 </div>
 
                 {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-20 gap-4">
-                        <div className="w-12 h-12 border-4 border-red-600/20 border-t-red-600 rounded-full animate-spin" />
-                        <p className="text-gray-500 font-bold uppercase tracking-widest text-xs">Analyzing Data...</p>
+                    <div role="status" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 items-start">
+                        <span className="sr-only">Loading videos…</span>
+                        {Array.from({ length: itemsPerPage }, (_, i) => <VideoCardSkeleton key={i} />)}
                     </div>
                 ) : (
                     <>
@@ -165,7 +171,11 @@ export default function Video() {
                                         alt={video.title}
                                         fill
                                         className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-70 group-hover:opacity-100"
-                                        unoptimized={video.thumbnail.includes('youtube')}
+                                        onError={(e) => {
+                                            // Older videos have no maxres thumbnail
+                                            const img = e.currentTarget
+                                            if (img.src.includes("maxresdefault")) img.src = img.src.replace("maxresdefault", "hqdefault")
+                                        }}
                                     />
 
                                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />

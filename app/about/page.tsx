@@ -43,7 +43,7 @@ export default function AboutPage() {
                                 <div className="relative mb-6">
                                     <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-brand-blue/30 shadow-2xl group-hover:border-brand-blue transition-all duration-500 group-hover:scale-105">
                                         <Image
-                                            src="/jaskaran.jpeg"
+                                            src="/jaskaran.webp"
                                             alt="Jaskaran Singh - Founder of ScamFree India"
                                             fill
                                             className="object-cover"
@@ -81,7 +81,7 @@ export default function AboutPage() {
                                 <div className="relative mb-6">
                                     <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-emerald-500/30 shadow-2xl group-hover:border-emerald-400 transition-all duration-500 group-hover:scale-105">
                                         <Image
-                                            src="/cheema.jpeg"
+                                            src="/cheema.webp"
                                             alt="Adv. G.S Cheema - Senior Legal Advisor"
                                             fill
                                             className="object-cover"
@@ -118,7 +118,7 @@ export default function AboutPage() {
                                 <div className="relative mb-6">
                                     <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-teal-400/30 shadow-2xl group-hover:border-teal-300 transition-all duration-500 group-hover:scale-105 bg-white">
                                         <Image
-                                            src="/gaurav.jpeg"
+                                            src="/gaurav.webp"
                                             alt="Adv. Gaurav Charaya - Legal Advisor"
                                             fill
                                             className="object-cover object-top"

@@ -18,12 +18,11 @@ export default function Footer({ variant = "default" }: FooterProps) {
                         <div className="flex items-center gap-2">
                             <Link href="/" className="rounded-full w-12 h-12 flex items-center justify-center overflow-hidden bg-white/5 shadow-sm shadow-[#FFA500]/20">
                                 <Image
-                                    src={isLawyerPage ? "/lawyer.png" : "/logo.png"}
+                                    src={isLawyerPage ? "/lawyer.webp" : "/logo.webp"}
                                     alt={isLawyerPage ? "Inventour Legal LLP Logo" : "ScamFreeIndia Logo"}
                                     width={48}
                                     height={48}
                                     className="w-full h-full object-contain p-1"
-                                    priority
                                 />
                             </Link>
                             <div className="flex flex-col">

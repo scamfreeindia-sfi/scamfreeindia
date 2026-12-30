@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { BLOG_FALLBACK_IMAGE, cmsImageUrl } from "@/lib/images";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import ShareLink from "./components/ShareLink";
@@ -61,10 +62,21 @@ export default function NotFound() {
         return (
             <div className="bg-brand-bg text-brand-primary min-h-screen flex flex-col justify-between font-sans">
                 <Header />
-                <div className="flex-1 flex flex-col items-center justify-center px-6 py-32 text-center">
-                    <div className="w-12 h-12 border-4 border-brand-blue/30 border-t-brand-blue rounded-full animate-spin mb-6" />
-                    <h2 className="text-xl font-bold text-white mb-2">Loading article...</h2>
-                    <p className="text-brand-secondary text-sm">Fetching the latest post directly from ScamFreeIndia awareness desk</p>
+                <div role="status" className="flex-1 pt-20 pb-20">
+                    <span className="sr-only">Loading article…</span>
+                    <div aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+                        <div className="flex h-[60vh] min-h-[500px] items-end bg-white/5 px-6 pb-16 md:px-16">
+                            <div className="mx-auto w-full max-w-4xl space-y-4">
+                                <div className="h-12 w-11/12 rounded bg-white/10 md:h-16" />
+                                <div className="h-12 w-2/3 rounded bg-white/10 md:h-16" />
+                            </div>
+                        </div>
+                        <div className="mx-auto max-w-4xl space-y-4 px-6 pt-12">
+                            {[100, 95, 98, 90, 60].map((width) => (
+                                <div key={width} className="h-5 rounded bg-white/5" style={{ width: `${width}%` }} />
+                            ))}
+                        </div>
+                    </div>
                 </div>
                 <Footer />
             </div>
@@ -74,17 +86,10 @@ export default function NotFound() {
     // 2. Client fallback view: Post was found dynamically from API
     if (post) {
         const backendUrl = "https://scamfreeind.in";
-        let postImage = post.image || post.image_url || post.thumbnail || post.featured_image;
-        let displayImage = "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=1470&auto=format&fit=crop";
-
-        if (postImage && typeof postImage === "string") {
-            if (postImage.startsWith("http")) {
-                displayImage = postImage;
-            } else {
-                const cleanPath = postImage.replace(/^\/+/, "");
-                displayImage = `${backendUrl}/${cleanPath}`;
-            }
-        }
+        const postImage = post.image || post.image_url || post.thumbnail || post.featured_image;
+        const displayImage = typeof postImage === "string" && postImage
+            ? cmsImageUrl(postImage, backendUrl)
+            : BLOG_FALLBACK_IMAGE;
 
         const authorName =
             typeof post.author === "string"
@@ -145,7 +150,7 @@ export default function NotFound() {
                                     <div className="mt-16 pt-8 border-t border-brand-border flex flex-wrap items-center justify-between gap-6">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-full bg-brand-card border border-brand-border flex items-center justify-center overflow-hidden">
-                                                <Image src="/logo.png" alt="Author" width={30} height={30} className="opacity-80" />
+                                                <Image src="/logo.webp" alt="Author" width={30} height={30} className="opacity-80" />
                                             </div>
                                             <div>
                                                 <p className="text-sm font-bold">Written by</p>

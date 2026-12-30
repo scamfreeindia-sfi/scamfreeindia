@@ -4,97 +4,14 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import Footer from "@/app/components/Footer"
-import { BLOG_POSTS } from "../data"
+import { getAllPosts, getPost } from "@/lib/blogs"
+import { BLOG_FALLBACK_IMAGE, cmsImageUrl } from "@/lib/images"
 import AdvisoryAction from "@/app/components/AdvisoryAction";
 import ShareLink from "@/app/components/ShareLink"
 
 
 interface Props {
     params: Promise<{ slug: string }>
-}
-
-async function getPost(slug: string, retries = 3) {
-    const apiUrl = process.env.API_URL || 'https://scamfreeind.in';
-    for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-            const res = await fetch(`${apiUrl}/api/blogs/${slug}`, {
-                next: { revalidate: 3600 }
-            })
-            if (res.ok) {
-                const data = await res.json()
-                if (data.success) return data.data
-            } else if (res.status === 404) {
-                // Post not found on API, break immediately to check fallback static posts
-                break;
-            } else {
-                console.warn(`[getPost] Attempt ${attempt}/${retries} failed for slug "${slug}": HTTP ${res.status}`);
-            }
-        } catch (error) {
-            console.error(`[getPost] Attempt ${attempt}/${retries} error for slug "${slug}":`, error)
-        }
-        if (attempt < retries) {
-            await new Promise(r => setTimeout(r, attempt * 1000));
-        }
-    }
-
-    // Fallback to static data
-    return BLOG_POSTS.find(p => p.slug === slug) || null
-}
-
-async function getAllPosts(maxPages: number = 0) {
-    const apiUrl = process.env.API_URL || 'https://scamfreeind.in';
-    let allApiPosts: any[] = [];
-    let currentPage = 1;
-    let hasMore = true;
-
-    try {
-        while (hasMore) {
-            let res: Response | null = null;
-            for (let attempt = 1; attempt <= 3; attempt++) {
-                try {
-                    res = await fetch(`${apiUrl}/api/blogs?page=${currentPage}`, {
-                        next: { revalidate: 3600 }
-                    });
-                    if (res && res.ok) break;
-                } catch (e) {
-                    if (attempt === 3) throw e;
-                    await new Promise(r => setTimeout(r, 1000));
-                }
-            }
-
-            if (res && res.ok) {
-                const data = await res.json()
-                if (data.success) {
-                    const pagePosts = data.data.data || [];
-                    allApiPosts = [...allApiPosts, ...pagePosts];
-
-                    // Check if there are more pages
-                    const lastPage = data.data.last_page || 1;
-                    if (currentPage < lastPage && (maxPages === 0 || currentPage < maxPages)) {
-                        currentPage++;
-                    } else {
-                        hasMore = false;
-                    }
-                } else {
-                    hasMore = false;
-                }
-            } else {
-                hasMore = false;
-            }
-        }
-    } catch (error) {
-        console.error("Error fetching all blogs from API:", error)
-    }
-
-    // Merge API posts with static BLOG_POSTS, preventing duplicates by slug
-    const finalPosts = [...allApiPosts];
-    BLOG_POSTS.forEach(staticPost => {
-        if (!finalPosts.find((p: any) => p.slug === staticPost.slug)) {
-            finalPosts.push(staticPost);
-        }
-    });
-
-    return finalPosts;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -109,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     const backendUrl = process.env.API_URL || "https://scamfreeind.in";
     const frontendUrl = "https://scamfreeindia.com";
-    let postImage = post.image || post.image_url || post.thumbnail || post.featured_image || post.img;
+    const postImage = post.image || post.image_url || post.thumbnail || post.featured_image || post.img;
     let displayImage = "https://www.scamfreeindia.com/og-image.png";
 
     if (postImage && typeof postImage === 'string') {
@@ -168,32 +85,20 @@ export default async function BlogPost({ params }: Props) {
         notFound()
     }
 
-    // Get related posts (only fetch 1 page for speed)
-    const allPosts = await getAllPosts(1)
+    const allPosts = await getAllPosts()
     const relatedPosts = allPosts.filter((p: any) => p.slug !== slug).slice(0, 3)
 
     const backendUrl = process.env.API_URL || "https://scamfreeind.in";
-    let postImage = post.image || post.image_url || post.thumbnail || post.featured_image || post.img;
-    let displayImage = "";
-
-    if (postImage && typeof postImage === 'string') {
-        if (postImage.startsWith('http')) {
-            displayImage = postImage;
-        } else {
-            const cleanPath = postImage.replace(/^\/+/, "");
-            displayImage = `${backendUrl}/${cleanPath}`;
-        }
-    }
-
-    if (!displayImage) {
-        displayImage = "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=1470&auto=format&fit=crop";
-    }
+    const postImage = post.image || post.image_url || post.thumbnail || post.featured_image || post.img;
+    const displayImage = typeof postImage === "string" && postImage
+        ? cmsImageUrl(postImage, backendUrl)
+        : BLOG_FALLBACK_IMAGE;
 
     const blogLd = {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         "headline": post.title,
-        "image": displayImage,
+        "image": new URL(displayImage, "https://scamfreeindia.com").href,
         "author": {
             "@type": "Person",
             "name": typeof post.author === 'string'
@@ -283,7 +188,7 @@ export default async function BlogPost({ params }: Props) {
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-full bg-brand-card border border-brand-border flex items-center justify-center overflow-hidden">
                                             <Image
-                                                src="/logo.png"
+                                                src="/logo.webp"
                                                 alt="Author"
                                                 width={30}
                                                 height={30}

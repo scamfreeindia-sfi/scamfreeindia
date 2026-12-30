@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { useOptimisticLead } from "../hooks/useOptimisticLead";
 export default function Form() {
       const [form, setForm] = useState({
         name: "",
@@ -8,35 +8,15 @@ export default function Form() {
         amount: "",
         message: ""
     })
-    const [isSubmitting, setIsSubmitting] = useState(false)
-
-    const [isSuccess, setIsSuccess] = useState(false)
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://scamfreeind.in"
+    const { status, error, submit, reset } = useOptimisticLead("/api/scam/lead")
+    const isSending = status === "sending"
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        setIsSubmitting(true)
-
-        try {
-            const response = await fetch(`${apiBaseUrl}/api/scam/lead`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(form),
-            })
-
-            if (response.ok) {
-                setIsSuccess(true)
-                setForm({ name: "", phone: "", amount: "", message: "" })
-            } else {
-                const errorData = await response.json().catch(() => ({}))
-                console.error("Submission failed:", errorData.message)
-            }
-        } catch (error) {
-            console.error("Submission error:", error)
-        } finally {
-            setIsSubmitting(false)
+        // The fields are only cleared once the lead is saved, so a failed
+        // request brings the form back exactly as the visitor filled it in.
+        if (await submit(form)) {
+            setForm({ name: "", phone: "", amount: "", message: "" })
         }
     }
     return(
@@ -44,22 +24,25 @@ export default function Form() {
                         <div className="absolute top-0 right-0 w-32 h-32 bg-brand-green/10 blur-3xl -z-10"></div>
                         <div className="absolute bottom-0 left-0 w-32 h-32 bg-brand-red/10 blur-3xl -z-10"></div>
 
-                        {isSuccess ? (
-                            <div className="py-12 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
-                                <div className="w-20 h-20 bg-brand-green/10 border border-brand-green/20 rounded-full flex items-center justify-center text-brand-green">
-                                    <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        {status !== "idle" ? (
+                            <div role="status" className="py-12 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
+                                <div className={`w-20 h-20 bg-brand-green/10 border border-brand-green/20 rounded-full flex items-center justify-center text-brand-green ${isSending ? "animate-pulse" : ""}`}>
+                                    <svg className={`w-10 h-10 ${isSending ? "invisible" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                     </svg>
                                 </div>
                                 <div>
-                                    <h2 className="text-2xl font-bold mb-2 text-white">Consultation Booked!</h2>
+                                    <h2 className="text-2xl font-bold mb-2 text-white">{isSending ? "Sending your request…" : "Consultation Booked!"}</h2>
                                     <p className="text-brand-secondary">
-                                        Our legal expert team will contact you within 24 hours.
+                                        {isSending
+                                            ? "Just a moment, we are passing your details to our team."
+                                            : "Our legal expert team will contact you within 24 hours."}
                                     </p>
                                 </div>
                                 <button
-                                    onClick={() => setIsSuccess(false)}
-                                    className="text-brand-green font-bold px-4 py-2 hover:bg-brand-green/10 rounded-lg transition-all"
+                                    onClick={reset}
+                                    disabled={isSending}
+                                    className="text-brand-green font-bold px-4 py-2 hover:bg-brand-green/10 rounded-lg transition-all disabled:invisible"
                                 >
                                     Submit another report
                                 </button>
@@ -114,21 +97,20 @@ export default function Form() {
                                         />
                                     </div>
 
+                                    {error && (
+                                        <p role="alert" className="text-sm font-semibold text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+                                            {error}
+                                        </p>
+                                    )}
+
                                     <button
                                         type="submit"
-                                        disabled={isSubmitting}
                                         className="w-full bg-brand-green hover:brightness-110 active:scale-[0.98] transition-all py-4 rounded-xl text-black font-extrabold shadow-lg shadow-brand-green/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none mt-2 flex justify-center items-center gap-2"
                                     >
-                                        {isSubmitting ? (
-                                            <span className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></span>
-                                        ) : (
-                                            <>
-                                                Book Your Consultation
+                                        Book Your Consultation
                                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                                                 </svg>
-                                            </>
-                                        )}
                                     </button>
 
                                     <div className="flex flex-col items-center gap-4 mt-6">

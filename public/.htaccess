@@ -31,3 +31,34 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{DOCUMENT_ROOT}/404.html -f
 RewriteRule ^(.*)$ /404.html [L]
 </IfModule>
+
+# Compression: Brotli first, gzip for clients or servers without it.
+# Images and woff2 are already compressed and are left out on purpose.
+<IfModule mod_brotli.c>
+AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml text/x-component
+AddOutputFilterByType BROTLI_COMPRESS text/javascript application/javascript application/json application/manifest+json application/xml image/svg+xml
+</IfModule>
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/x-component
+AddOutputFilterByType DEFLATE text/javascript application/javascript application/json application/manifest+json application/xml image/svg+xml
+</IfModule>
+
+<IfModule mod_mime.c>
+AddType image/webp .webp
+</IfModule>
+
+# Caching: lets browsers and the CDN answer most requests instead of the server.
+<IfModule mod_headers.c>
+# Pages: always revalidate, so a new deploy is visible immediately
+<FilesMatch "\.(html|txt)$">
+Header set Cache-Control "public, max-age=0, must-revalidate"
+</FilesMatch>
+# Images keep their file name when replaced: one week
+<FilesMatch "\.(webp|png|jpe?g|gif|svg|ico)$">
+Header set Cache-Control "public, max-age=604800"
+</FilesMatch>
+# Next.js build files have a content hash in their path: cache forever
+<If "%{REQUEST_URI} =~ m#^/_next/static/#">
+Header set Cache-Control "public, max-age=31536000, immutable"
+</If>
+</IfModule>

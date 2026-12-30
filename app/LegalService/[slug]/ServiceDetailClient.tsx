@@ -14,7 +14,7 @@ import {
     ShieldCheck,
     AlertCircle,
 } from "lucide-react";
-import LeadPopup from "@/app/components/LeadPopup";
+import LeadPopup from "@/app/components/LazyLeadPopup";
 import { LegalServiceDetail } from "../data";
 
 interface ServiceDetailClientProps {

@@ -1,92 +1,66 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useOptimisticLead } from "../hooks/useOptimisticLead";
 
-type LeadPopupProps = {
-  open?: boolean;
-  setOpen?: (open: boolean) => void;
+export type LeadPopupProps = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
   serviceTitle?: string;
   serviceSlug?: string;
   subService?: string;
 };
 
 export default function LeadPopup({
-  open: controlledOpen,
-  setOpen: controlledSetOpen,
+  open,
+  setOpen,
   serviceTitle,
   serviceSlug,
   subService,
-}: LeadPopupProps = {}) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = controlledSetOpen ?? setInternalOpen;
+}: LeadPopupProps) {
   const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const { status, error, setError, submit, reset } = useOptimisticLead("/api/scam/lead");
+  const isIdle = status === "idle";
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://scamfreeind.in";
-
   useEffect(() => {
-    if (controlledOpen !== undefined) return;
-
-    const timer = setTimeout(() => setInternalOpen(true), 10000);
-    return () => clearTimeout(timer);
-  }, [controlledOpen]);
-
-  useEffect(() => {
-    if (open && !isSuccess) {
+    if (open && isIdle) {
       const timer = setTimeout(() => {
         inputRef.current?.focus({ preventScroll: true });
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [open, isSuccess]);
+  }, [open, isIdle]);
+
+  // Close by itself a while after the request was confirmed.
+  useEffect(() => {
+    if (status !== "sent") return;
+    const timer = setTimeout(() => {
+      setOpen(false);
+      reset();
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [status, setOpen, reset]);
 
   const submitLead = async () => {
-    if (!phone || phone.length < 10) {
-      alert("Enter valid mobile number");
+    if (phone.length < 10) {
+      setError("Enter a valid 10-digit mobile number.");
       return;
     }
 
-    try {
-      setLoading(true);
+    const leadMessage = serviceTitle
+      ? `Legal Consultation for ${serviceTitle}${subService ? ` (${subService})` : ""}${serviceSlug ? ` [slug: ${serviceSlug}]` : ""}`
+      : "Lead from 10-second popup";
 
-      const leadMessage = serviceTitle
-        ? `Legal Consultation for ${serviceTitle}${subService ? ` (${subService})` : ""}${serviceSlug ? ` [slug: ${serviceSlug}]` : ""}`
-        : "Lead from 10-second popup";
+    const saved = await submit({
+      name: serviceTitle ? `${serviceTitle} Consultation` : "Lead Popup",
+      phone,
+      amount: "",
+      message: leadMessage,
+    });
 
-      const res = await fetch(`${apiBaseUrl}/api/scam/lead`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: serviceTitle ? `${serviceTitle} Consultation` : "Lead Popup",
-          phone,
-          amount: "",
-          message: leadMessage,
-        }),
-      });
-
-      if (res.ok) {
-        setIsSuccess(true);
-        setPhone("");        
-        setTimeout(() => {
-          setOpen(false);          
-          setTimeout(() => setIsSuccess(false), 500);
-        }, 10000);
-      } else {
-        const errorData = await res.json().catch(() => ({}));
-        console.error("Submission failed:", errorData.message || "Unknown error");
-        alert("Something went wrong. Please try again.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("API Error");
-    } finally {
-      setLoading(false);
-    }
+    if (saved) setPhone("");
+    else setOpen(true); // closed while sending: bring the error into view
   };
 
   return (
@@ -109,19 +83,21 @@ export default function LeadPopup({
           </svg>
         </button>
 
-        {isSuccess ? (
-          <div className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
-            <div className="w-20 h-20 bg-brand-green/10 border border-brand-green/20 rounded-full flex items-center justify-center text-brand-green ring-8 ring-brand-green/5">
-              <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        {!isIdle ? (
+          <div role="status" className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
+            <div className={`w-20 h-20 bg-brand-green/10 border border-brand-green/20 rounded-full flex items-center justify-center text-brand-green ring-8 ring-brand-green/5 ${status === "sending" ? "animate-pulse" : ""}`}>
+              <svg className={`w-10 h-10 ${status === "sending" ? "invisible" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>
             </div>
             <div>
               <h2 className="text-2xl font-bold bg-gradient-to-r from-brand-primary to-brand-secondary bg-clip-text text-transparent mb-2">
-                Consultation Requested!
+                {status === "sending" ? "Sending your request…" : "Consultation Requested!"}
               </h2>
               <p className="text-brand-secondary">
-                Our legal experts will call you back within hours to guide you.
+                {status === "sending"
+                  ? "Just a moment, we are passing your number to our team."
+                  : "Our legal experts will call you back within hours to guide you."}
               </p>
             </div>
           </div>
@@ -162,27 +138,20 @@ export default function LeadPopup({
                 </div>
               </div>
 
+              {error && (
+                <p role="alert" className="text-sm font-semibold text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+                  {error}
+                </p>
+              )}
+
               <button
                 onClick={submitLead}
-                disabled={loading}
                 className="w-full bg-brand-blue text-white py-4 rounded-xl font-bold text-base transition-all hover:bg-brand-blue/90 hover:shadow-lg hover:shadow-brand-blue/20 active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center gap-2"
               >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    Request Consultation
+                Request Consultation
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                     </svg>
-                  </>
-                )}
               </button>
               
               {/* <div className="bg-brand-bg/50 rounded-xl p-3 border border-brand-border/50">

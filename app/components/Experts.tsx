@@ -2,6 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { cmsImageUrl } from "@/lib/images";
+import { useNearViewport } from "../hooks/useNearViewport";
+import { useOptimisticLead } from "../hooks/useOptimisticLead";
+import { ExpertCardSkeleton } from "./Skeletons";
 
 interface Expert {
     name: string;
@@ -27,19 +31,19 @@ const EXPERT_METADATA: Record<
     { image: string | null; specializations: string[] }
 > = {
     "Adv. Gaurav Charaya": {
-        image: "/gaurav.jpeg",
+        image: "/gaurav.webp",
         specializations: ["Legal Expert"],
     },
     "Adv. Gunjan Sachdeva": {
-        image: "/gunjan.jpeg",
+        image: "/gunjan.webp",
         specializations: ["Legal Expert"],
     },
     "Adv. Pardeep Singh Komboj": {
-        image: "/pardeep.png",
+        image: "/pardeep.webp",
         specializations: ["Legal Expert"],
     },
     "Adv. G.S Cheema": {
-        image: "/cheema.jpeg",
+        image: "/cheema.webp",
         specializations: ["Legal Expert"],
     },
     "Rahul Kaushal": {
@@ -62,17 +66,15 @@ const getFallbackStyle = (name: string) => {
     };
 };
 
-const STATIC_EXPERTS: Expert[] = [];
-
 export default function Experts() {
-    const [experts, setExperts] =
-        useState<Expert[]>(STATIC_EXPERTS);
+    const [experts, setExperts] = useState<Expert[]>([]);
+    const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">("loading");
+    const [sectionRef, isNearViewport] = useNearViewport<HTMLElement>();
     const [selectedExpert, setSelectedExpert] = useState<Expert | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [phone, setPhone] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
-    const [errorMessage, setErrorMessage] = useState("");
+    const { status: leadStatus, error: errorMessage, setError: setErrorMessage, submit, reset } =
+        useOptimisticLead("/api/lawyer/lead");
     const carouselRef = useRef<HTMLDivElement | null>(null);
 
     const backendUrl =
@@ -111,12 +113,22 @@ export default function Experts() {
     }, [experts.length]);
 
     const handleCardClick = (expert: Expert) => {
+        setIsModalOpen(true);
+        if (leadStatus === "sending") return; // show the request in progress
         setSelectedExpert(expert);
         setPhone("");
-        setErrorMessage("");
-        setIsSuccess(false);
-        setIsModalOpen(true);
+        reset();
     };
+
+    // Close by itself shortly after the booking was confirmed.
+    useEffect(() => {
+        if (leadStatus !== "sent") return;
+        const timer = setTimeout(() => {
+            setIsModalOpen(false);
+            reset();
+        }, 3000);
+        return () => clearTimeout(timer);
+    }, [leadStatus, reset]);
 
     const handleBookConsultation = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -127,45 +139,19 @@ export default function Experts() {
             return;
         }
 
-        setLoading(true);
-        setErrorMessage("");
+        const saved = await submit({
+            name: `Consultation with ${selectedExpert.name}`,
+            phone_number: phone,
+            problem_type: selectedExpert.specializations?.[0] || selectedExpert.role || "Expert Legal Consultation",
+        });
 
-        try {
-            const res = await fetch(`${backendUrl}/api/lawyer/lead`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    name: `Consultation with ${selectedExpert.name}`,
-                    phone_number: phone,
-                    problem_type: selectedExpert.specializations?.[0] || selectedExpert.role || "Expert Legal Consultation",
-                }),
-            });
-
-            if (res.ok) {
-                setIsSuccess(true);
-                setPhone("");
-                setTimeout(() => {
-                    setIsModalOpen(false);
-                    setTimeout(() => {
-                        setIsSuccess(false);
-                        setSelectedExpert(null);
-                    }, 500);
-                }, 3000);
-            } else {
-                const errorData = await res.json().catch(() => ({}));
-                setErrorMessage(errorData.message || "Failed to book consultation. Please try again.");
-            }
-        } catch (err) {
-            console.error("Booking error:", err);
-            setErrorMessage("Could not connect to service. Please check your connection.");
-        } finally {
-            setLoading(false);
-        }
+        if (saved) setPhone("");
+        else setIsModalOpen(true); // closed while sending: bring the error into view
     };
 
     useEffect(() => {
+        if (!isNearViewport) return;
+
         async function fetchExperts() {
             try {
                 const res = await fetch(
@@ -185,8 +171,6 @@ export default function Experts() {
                 }
 
                 const data = await res.json();
-
-                console.log("API Response:", data);
 
                 if (
                     data?.success &&
@@ -215,7 +199,7 @@ export default function Experts() {
                                     if (lawyer.image) {
                                         finalImage = lawyer.image.startsWith("http")
                                             ? lawyer.image
-                                            : `${backendUrl}/storage/${lawyer.image}`;
+                                            : cmsImageUrl(`storage/${lawyer.image.replace(/^\/+/, "")}`, backendUrl);
                                     } else {
                                         finalImage = meta.image || null;
                                     }
@@ -250,21 +234,27 @@ export default function Experts() {
                             );
 
                     setExperts(mappedExperts);
+                    setListStatus("ready");
+                } else {
+                    throw new Error("Invalid lawyer list response");
                 }
             } catch (error) {
                 console.error(
                     "Error fetching lawyers:",
                     error
                 );
+                setListStatus("error");
             }
         }
 
         fetchExperts();
-    }, [backendUrl]);
+    }, [backendUrl, isNearViewport]);
 
     return (
         <section
+            ref={sectionRef}
             id="experts"
+            aria-busy={listStatus === "loading"}
             className="expert-section relative overflow-hidden"
         >
             {/* Glowing background blobs */}
@@ -336,6 +326,7 @@ export default function Experts() {
                     }}
                     className="flex gap-4 overflow-x-auto pb-4 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                 >
+                    {listStatus === "loading" && Array.from({ length: 4 }, (_, i) => <ExpertCardSkeleton key={i} />)}
                     {experts.map((expert, index) => {
                         const fallback = getFallbackStyle(expert.name);
                         const initials = expert.name.charAt(0).toUpperCase();
@@ -400,9 +391,11 @@ export default function Experts() {
                 </div>
             </div>
 
-            {experts.length === 0 && (
-                <div className="text-center text-gray-400 mt-8 relative z-10">
-                    No experts available
+            {listStatus !== "loading" && experts.length === 0 && (
+                <div role="status" className="text-center text-gray-400 mt-8 relative z-10">
+                    {listStatus === "error"
+                        ? "Our experts list could not be loaded. Please call us or use the form above."
+                        : "No experts available right now."}
                 </div>
             )}
 
@@ -427,17 +420,21 @@ export default function Experts() {
                             </svg>
                         </button>
 
-                        {isSuccess ? (
-                            <div className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
-                                <div className="w-20 h-20 bg-blue-500/10 border border-blue-500/20 rounded-full flex items-center justify-center text-blue-400 ">
-                                    <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        {leadStatus !== "idle" ? (
+                            <div role="status" className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
+                                <div className={`w-20 h-20 bg-blue-500/10 border border-blue-500/20 rounded-full flex items-center justify-center text-blue-400 ${leadStatus === "sending" ? "animate-pulse" : ""}`}>
+                                    <svg className={`w-10 h-10 ${leadStatus === "sending" ? "invisible" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                     </svg>
                                 </div>
                                 <div>
-                                    <h3 className="text-2xl font-black text-white mb-2">Booking Confirmed!</h3>
+                                    <h3 className="text-2xl font-black text-white mb-2">{leadStatus === "sending" ? "Sending your request…" : "Booking Confirmed!"}</h3>
                                     <p className="text-zinc-400 font-medium text-sm leading-relaxed">
-                                        Your consultation with <span className="text-blue-400 font-bold">{selectedExpert.name}</span> has been requested. We will contact you within 2 minutes.
+                                        {leadStatus === "sending" ? (
+                                            <>Booking your consultation with <span className="text-blue-400 font-bold">{selectedExpert.name}</span>.</>
+                                        ) : (
+                                            <>Your consultation with <span className="text-blue-400 font-bold">{selectedExpert.name}</span> has been requested. We will contact you within 2 minutes.</>
+                                        )}
                                     </p>
                                 </div>
                             </div>
@@ -481,7 +478,6 @@ export default function Experts() {
                                                 +91
                                             </span>
                                             <input
-                                                disabled={loading}
                                                 type="tel"
                                                 className="w-full px-5 py-4 rounded-r-2xl bg-zinc-800/50 border border-zinc-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-white font-medium disabled:opacity-65 disabled:cursor-not-allowed"
                                                 placeholder="Enter 10-digit number"
@@ -503,25 +499,12 @@ export default function Experts() {
 
                                 <button
                                     type="submit"
-                                    disabled={loading}
                                     className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-zinc-700 text-white py-4 text-center rounded-2xl font-bold text-base transition-all shadow-lg shadow-blue-900/20 flex items-center justify-center gap-3 active:scale-[0.98] disabled:scale-100 disabled:cursor-not-allowed cursor-pointer"
                                 >
-                                    {loading ? (
-                                        <>
-                                            <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                            </svg>
-                                            Booking...
-                                        </>
-                                    ) : (
-                                        <>
-                                            Confirm Consultation
+                                    Confirm Consultation
                                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                                             </svg>
-                                        </>
-                                    )}
                                 </button>
                             </form>
                         )}

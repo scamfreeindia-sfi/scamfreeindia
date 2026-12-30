@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next'
  
 import { BLOG_POSTS } from './blog/data'
+import { getApiPosts } from '@/lib/blogs'
 
 export const dynamic = 'force-static'
 
@@ -29,34 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic blog routes
   let blogRoutes: any[] = []
   try {
-    const apiUrl = process.env.API_URL || 'https://scamfreeind.in'
-    let currentPage = 1
-    let hasMore = true
-    let allPosts: any[] = []
-
-    while (hasMore) {
-      const res = await fetch(`${apiUrl}/api/blogs?page=${currentPage}`, {
-        next: { revalidate: 3600 }
-      })
-      const contentType = res.headers.get("content-type");
-      if (res.ok && contentType && contentType.includes("application/json")) {
-        const data = await res.json()
-        if (data.success && data.data?.data) {
-          const pagePosts = data.data.data || []
-          allPosts = [...allPosts, ...pagePosts]
-          const lastPage = data.data.last_page || 1
-          if (currentPage < lastPage) {
-            currentPage++
-          } else {
-            hasMore = false
-          }
-        } else {
-          hasMore = false
-        }
-      } else {
-        hasMore = false
-      }
-    }
+    const allPosts = await getApiPosts()
 
     if (allPosts.length > 0) {
       blogRoutes = allPosts.map((post: any) => ({

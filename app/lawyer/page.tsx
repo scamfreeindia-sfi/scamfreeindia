@@ -4,6 +4,9 @@ import Image from "next/image"
 import Link from "next/link"
 import Header from "../components/Header"
 import Footer from "../components/Footer"
+import { LawyerCardSkeleton } from "../components/Skeletons"
+import { useOptimisticLead } from "../hooks/useOptimisticLead"
+import { cmsImageUrl } from "@/lib/images"
 
 type LawyerRecord = {
     id: number
@@ -45,9 +48,8 @@ export default function LawyerPage() {
         }
         return points.join(' ') + ' Z';
     }, []);
-    const [loading, setLoading] = useState(false)
-    const [isSuccess, setIsSuccess] = useState(false)
-    const [errorMessage, setErrorMessage] = useState("")
+    const { status, error: errorMessage, setError: setErrorMessage, submit, reset } = useOptimisticLead("/api/lawyer/lead")
+    const isSending = status === "sending"
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -60,36 +62,14 @@ export default function LawyerPage() {
             return
         }
 
-        setLoading(true)
-        setErrorMessage("")
-
-        try {
-            const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://scamfreeind.in"
-            const response = await fetch(`${apiBaseUrl}/api/lawyer/lead`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    name: "Lawyer Booking",
-                    phone_number: phoneNumber,
-                    problem_type: problemType,
-                }),
-            })
-
-            if (response.ok) {
-                setIsSuccess(true)
-                setProblemType("")
-                setPhoneNumber("")
-            } else {
-                const errorData = await response.json().catch(() => ({}))
-                setErrorMessage(errorData.message || "Failed to book consultation. Please try again.")
-            }
-        } catch (error) {
-            console.error("Consultation booking error:", error)
-            setErrorMessage("Could not connect to service. Please check your connection.")
-        } finally {
-            setLoading(false)
+        const saved = await submit({
+            name: "Lawyer Booking",
+            phone_number: phoneNumber,
+            problem_type: problemType,
+        })
+        if (saved) {
+            setProblemType("")
+            setPhoneNumber("")
         }
     }
 
@@ -192,17 +172,15 @@ export default function LawyerPage() {
                         })
                         .map((lawyer) => {
                             const fallbackImage = lawyer.name.toLowerCase().includes("gaurav")
-                                ? "/gaurav.jpeg"
+                                ? "/gaurav.webp"
                                 : lawyer.name.toLowerCase().includes("gunjan")
-                                    ? "/gunjan.jpeg"
-                                    : lawyer.name.toLowerCase().includes("neha")
-                                        ? "/neha.jpeg"
-                                        : "/lawyer.png";
+                                    ? "/gunjan.webp"
+                                    : "/lawyer.webp";
 
                             const image = lawyer.image
                                 ? lawyer.image.startsWith("http")
                                     ? lawyer.image
-                                    : `${apiBaseUrl}/storage/${lawyer.image.replace(/^\//, "")}`
+                                    : cmsImageUrl(`storage/${lawyer.image.replace(/^\/+/, "")}`, apiBaseUrl)
                                 : fallbackImage;
 
                             return {
@@ -251,7 +229,7 @@ export default function LawyerPage() {
             {/* Bottom-Right Background Watermark */}
             <div className="hidden sm:block absolute -right-24 bottom-10 z-0 opacity-[0.05] pointer-events-none select-none">
                 <Image
-                    src="/lawyer.png"
+                    src="/lawyer.webp"
                     alt="Scales of Justice Watermark Bottom"
                     width={500}
                     height={500}
@@ -269,11 +247,10 @@ export default function LawyerPage() {
                             {/* Left-Side Centered Background Watermark */}
                             <div className="hidden sm:block absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 z-0 opacity-[0.07] pointer-events-none select-none w-[320px] h-[320px] sm:w-[500px] sm:h-[500px] md:w-[650px] md:h-[650px]">
                                 <Image
-                                    src="/lawyer.png"
+                                    src="/lawyer.webp"
                                     alt="Scales of Justice Watermark"
                                     fill
                                     className="object-contain"
-                                    priority
                                 />
                             </div>
 
@@ -414,23 +391,26 @@ export default function LawyerPage() {
                                             Share your concern and a verified legal expert will guide you on the best next step.
                                         </p>
                                     </div>
-                                    {isSuccess ? (
-                                        <div className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
-                                            <div className="w-20 h-20 bg-emerald-50 border border-emerald-100 rounded-full flex items-center justify-center text-emerald-600 shadow-inner">
-                                                <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    {status !== "idle" ? (
+                                        <div role="status" className="py-8 flex flex-col items-center text-center space-y-6 animate-in fade-in zoom-in duration-500">
+                                            <div className={`w-20 h-20 bg-emerald-50 border border-emerald-100 rounded-full flex items-center justify-center text-emerald-600 shadow-inner ${isSending ? "animate-pulse" : ""}`}>
+                                                <svg className={`w-10 h-10 ${isSending ? "invisible" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                                 </svg>
                                             </div>
                                             <div>
-                                                <h3 className="text-2xl font-bold text-[#0F172A] mb-2">Booking Confirmed!</h3>
+                                                <h3 className="text-2xl font-bold text-[#0F172A] mb-2">{isSending ? "Sending your request…" : "Booking Confirmed!"}</h3>
                                                 <p className="text-slate-600 font-medium text-sm">
-                                                    Our legal expert from Inventour Legal LLP (LLPIN: ACD-2916) will contact you within 2 minutes for your consultation.
+                                                    {isSending
+                                                        ? "Just a moment, we are passing your details to our legal team."
+                                                        : "Our legal expert from Inventour Legal LLP (LLPIN: ACD-2916) will contact you within 2 minutes for your consultation."}
                                                 </p>
                                             </div>
                                             <button
                                                 type="button"
-                                                onClick={() => setIsSuccess(false)}
-                                                className="text-[#0F172A] hover:underline font-bold text-sm"
+                                                onClick={reset}
+                                                disabled={isSending}
+                                                className="disabled:invisible text-[#0F172A] hover:underline font-bold text-sm"
                                             >
                                                 Book another consultation
                                             </button>
@@ -442,7 +422,6 @@ export default function LawyerPage() {
                                                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">What legal issue are you facing?</label>
                                                     <div className="relative">
                                                         <select
-                                                            disabled={loading}
                                                             className="w-full px-5 py-4 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0F172A] focus:ring-1 focus:ring-[#0F172A] outline-none transition-all text-slate-900 appearance-none cursor-pointer font-medium pr-12 disabled:opacity-65 disabled:cursor-not-allowed"
                                                             value={problemType}
                                                             onChange={(e) => setProblemType(e.target.value)}
@@ -469,7 +448,6 @@ export default function LawyerPage() {
                                                             +91
                                                         </span>
                                                         <input
-                                                            disabled={loading}
                                                             type="tel"
                                                             className="w-full px-5 py-4 rounded-r-xl bg-slate-50 border border-slate-200 focus:border-[#0F172A] focus:ring-1 focus:ring-[#0F172A] outline-none transition-all text-slate-900 font-medium disabled:opacity-65 disabled:cursor-not-allowed"
                                                             placeholder="Enter 10-digit number"
@@ -492,25 +470,12 @@ export default function LawyerPage() {
                                             <div className="space-y-4">
                                                 <button
                                                     type="submit"
-                                                    disabled={loading}
                                                     className="w-full bg-[#0F172A] hover:bg-slate-800 disabled:bg-slate-400 text-white py-5 rounded-2xl font-bold text-lg transition-all shadow-lg shadow-slate-200 flex items-center justify-center gap-3 active:scale-[0.98] disabled:scale-100 disabled:cursor-not-allowed"
                                                 >
-                                                    {loading ? (
-                                                        <>
-                                                            <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                            </svg>
-                                                            Booking Consultation...
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            Continue Securely
+                                                    Continue Securely
                                                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                                                             </svg>
-                                                        </>
-                                                    )}
                                                 </button>
                                                 <div className="pt-2 border-t border-slate-200/80 flex flex-col items-center justify-center gap-1 text-center">
                                                     <div className="flex items-center justify-center gap-1.5 text-xs text-slate-700 font-semibold">
@@ -549,15 +514,23 @@ export default function LawyerPage() {
 
                         <div className="relative overflow-hidden">
                             {lawyersLoading ? (
-                                <p className="py-12 text-center text-sm font-medium text-slate-500" role="status">Loading legal experts...</p>
+                                <div role="status" className="flex">
+                                    <span className="sr-only">Loading legal experts…</span>
+                                    {[0, 1, 2].map((i) => (
+                                        <div key={i} className={`w-full shrink-0 px-2 md:w-[33.333%] ${i > 0 ? "hidden md:block" : ""}`}>
+                                            <LawyerCardSkeleton />
+                                        </div>
+                                    ))}
+                                </div>
                             ) : lawyersError ? (
                                 <p className="py-12 text-center text-sm font-medium text-slate-500" role="status">Legal experts are temporarily unavailable.</p>
                             ) : lawyers.length === 0 ? (
                                 <p className="py-12 text-center text-sm font-medium text-slate-500">No legal experts are available right now.</p>
                             ) : (
                                 <div
-                                    className="flex transition-transform duration-500 ease-out"
-                                    style={{ transform: `translateX(-${activeLawyer * (100 / lawyers.length)}%)` }}
+                                    className="flex transition-transform duration-500 ease-out [transform:translateX(calc(var(--slide)*-100%))] md:[transform:translateX(calc(var(--slide-md)*-33.333%))]"
+                                    // One card per view on phones, three from md up (stopping at the last full row).
+                                    style={{ "--slide": activeLawyer, "--slide-md": Math.min(activeLawyer, Math.max(lawyers.length - 3, 0)) } as React.CSSProperties}
                                 >
                                     {lawyers.map((lawyer, index) => (
                                         <div

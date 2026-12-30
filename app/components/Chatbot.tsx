@@ -3,6 +3,8 @@
 import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Send, X } from "lucide-react"
+import { asksForContact, parseReply } from "@/lib/chat-reply"
+import ChatContactForm from "./ChatContactForm"
 
 type ChatMessage = {
     role: "assistant" | "user"
@@ -25,23 +27,34 @@ function isChatResponse(value: unknown): value is ChatResponse {
     )
 }
 
+// The first five are the backend's own topics: sending one directly skips its
+// "Welcome, please choose an option" menu.
 const quickActions = [
+    "Stock Broker Issue",
+    "Advisory Issue",
+    "Listed Company Issue",
+    "Existing Complaint",
     "I lost money in a scam",
     "How do I report a scam?",
     "What evidence should I collect?",
-    "I need legal help",
+    "Others",
 ]
+
+const REPLY_TIMEOUT_MS = 30000
+
+const chipClass =
+    "rounded-full border border-brand-border bg-brand-card px-3 py-2 text-left text-xs font-medium text-brand-primary transition-colors hover:border-brand-green/70 hover:bg-brand-section disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
 
 const initialMessages: ChatMessage[] = [
     {
         role: "assistant",
         content:
-            "Hi, I’m the ScamFree India chat assistant.",
+            "Hi, I’m the ScamFree India chat assistant. What can we help you with?",
     },
 ]
 
 const fallbackReply =
-    "I couldn't connect to the chat service right now. Please try again in a moment or call 1930 for an active financial cyber fraud."
+    "I couldn't connect to the chat service right now. If money was just taken from you, call the 1930 cyber fraud helpline now."
 
 export default function Chatbot() {
     const [isOpen, setIsOpen] = useState(false)
@@ -50,6 +63,7 @@ export default function Chatbot() {
     const [isLoading, setIsLoading] = useState(false)
     const [hasStartedChat, setHasStartedChat] = useState(false)
     const [leadSaved, setLeadSaved] = useState(false)
+    const [hasFailed, setHasFailed] = useState(false)
     const inputRef = useRef<HTMLInputElement>(null)
     const messageEndRef = useRef<HTMLDivElement>(null)
     const requestInProgressRef = useRef(false)
@@ -67,18 +81,18 @@ export default function Chatbot() {
 
     useEffect(() => {
         messageEndRef.current?.scrollIntoView({ behavior: "smooth" })
-    }, [messages, isLoading, isOpen])
+    }, [messages, isLoading, isOpen, hasFailed])
 
-    async function sendMessage(content: string) {
+    function sendMessage(content: string) {
         const trimmedContent = content.trim()
         if (!trimmedContent || requestInProgressRef.current) return
+        void requestReply([...messages, { role: "user", content: trimmedContent }])
+    }
 
-        const updatedMessages: ChatMessage[] = [
-            ...messages,
-            { role: "user", content: trimmedContent },
-        ]
-
+    async function requestReply(updatedMessages: ChatMessage[]) {
+        if (requestInProgressRef.current) return
         requestInProgressRef.current = true
+        setHasFailed(false)
         setHasStartedChat(true)
         setMessages(updatedMessages)
         setInput("")
@@ -93,6 +107,7 @@ export default function Chatbot() {
                     session_id: sessionIdRef.current,
                     messages: updatedMessages,
                 }),
+                signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
             })
 
             const result: unknown = await response.json()
@@ -106,10 +121,8 @@ export default function Chatbot() {
             ])
             if (result.lead_saved) setLeadSaved(true)
         } catch {
-            setMessages((currentMessages) => [
-                ...currentMessages,
-                { role: "assistant", content: fallbackReply },
-            ])
+            // Shown separately: an error is not part of the conversation sent to the AI.
+            setHasFailed(true)
         } finally {
             requestInProgressRef.current = false
             setIsLoading(false)
@@ -118,8 +131,13 @@ export default function Chatbot() {
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        void sendMessage(input)
+        sendMessage(input)
     }
+
+    const lastMessage = messages[messages.length - 1]
+    const isAwaitingVisitor = hasStartedChat && !isLoading && lastMessage.role === "assistant"
+    const replyOptions = isAwaitingVisitor ? parseReply(lastMessage.content).options : []
+    const showContactForm = isAwaitingVisitor && !leadSaved && asksForContact(lastMessage.content)
 
     return (
         <div className="fixed bottom-6 right-6 z-50">
@@ -138,7 +156,7 @@ export default function Chatbot() {
                     <div className="flex items-center gap-3">
                         <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/90 bg-white shadow-sm ring-2 ring-white/20">
                             <Image
-                                src="/logo.png"
+                                src="/logo.webp"
                                 alt=""
                                 width={44}
                                 height={44}
@@ -166,7 +184,7 @@ export default function Chatbot() {
                                         ? "rounded-br-md bg-brand-green text-brand-bg"
                                         : "rounded-bl-md border border-brand-border bg-brand-card text-brand-primary"
                                 }`}>
-                                    {message.content}
+                                    {isUser ? message.content : parseReply(message.content).text}
                                 </p>
                             </div>
                         )
@@ -178,13 +196,34 @@ export default function Chatbot() {
                                 <button
                                     key={action}
                                     type="button"
-                                    onClick={() => void sendMessage(action)}
+                                    onClick={() => sendMessage(action)}
                                     disabled={isLoading}
-                                    className="rounded-full border border-brand-border bg-brand-card px-3 py-2 text-left text-xs font-medium text-brand-primary transition-colors hover:border-brand-green/70 hover:bg-brand-section disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+                                    className={chipClass}
                                 >
                                     {action}
                                 </button>
                             ))}
+                        </div>
+                    )}
+
+                    {replyOptions.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pl-1" role="group" aria-label="Choose an option">
+                            {replyOptions.map((option) => (
+                                <button key={option} type="button" onClick={() => sendMessage(option)} className={chipClass}>
+                                    {option}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {showContactForm && <ChatContactForm key={messages.length} onSubmit={sendMessage} />}
+
+                    {hasFailed && (
+                        <div role="alert" className="max-w-[85%] space-y-2 rounded-2xl rounded-bl-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm leading-relaxed">
+                            <p>{fallbackReply}</p>
+                            <button type="button" onClick={() => void requestReply(messages)} className="font-bold text-brand-green hover:underline">
+                                Try again
+                            </button>
                         </div>
                     )}
 
@@ -253,7 +292,7 @@ export default function Chatbot() {
                         <X aria-hidden="true" size={22} strokeWidth={1.8} />
                     ) : (
                         <Image
-                            src="/logo.png"
+                            src="/logo.webp"
                             alt=""
                             width={64}
                             height={64}

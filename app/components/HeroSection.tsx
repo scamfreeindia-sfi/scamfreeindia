@@ -5,7 +5,7 @@ export default function HeroSection() {
       {/* LEFT SIDE IMAGE */}
       <div
         className="absolute inset-y-0 left-0 w-1/2 bg-cover bg-center"
-        style={{ backgroundImage: "url('/image.png')" }}
+        style={{ backgroundImage: "url('/image.webp')" }}
       />
 
       {/* LEFT DARK OVERLAY */}

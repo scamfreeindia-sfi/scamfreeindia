@@ -2,6 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import { BLOG_FALLBACK_IMAGE, cmsImageUrl } from "@/lib/images"
 
 interface BlogCardProps {
     title: string
@@ -16,26 +17,16 @@ interface BlogCardProps {
 export default function BlogCard({ title, excerpt, date, author, category, image, ...props }: any) {
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "https://scamfreeind.in";
 
-    let rawImage =
+    const rawImage =
         image ||
         props.featured_image ||
         props.image_url ||
         props.thumbnail ||
         props.img;
 
-    let displayImage = "";
-    if (rawImage && typeof rawImage === "string") {
-        if (rawImage.startsWith("http")) {
-            displayImage = rawImage;
-        } else {
-            const cleanPath = rawImage.replace(/^\/+/, "");
-            displayImage = `${backendUrl}/${cleanPath}`;
-        }
-    }
-
-    if (!displayImage) {
-        displayImage = "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=1470&auto=format&fit=crop";
-    }
+    const displayImage = typeof rawImage === "string" && rawImage
+        ? cmsImageUrl(rawImage, backendUrl, "card")
+        : BLOG_FALLBACK_IMAGE;
 
     const displayExcerpt = excerpt || props.summary || props.description || "";
     const displayCategory = category || props.category_name;

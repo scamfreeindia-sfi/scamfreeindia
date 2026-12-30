@@ -1,43 +1,9 @@
-"use client"
-
-import { useEffect, useState } from "react"
 import Link from "next/link"
 import BlogCard from "./BlogCard"
-import { BLOG_POSTS } from "../blog/data"
+import { getAllPosts, toCardPost } from "@/lib/blogs"
 
-export default function Awareness() {
-    const [blogs, setBlogs] = useState<any[]>([])
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "https://scamfreeind.in"
-
-    useEffect(() => {
-        async function fetchBlogs() {
-            try {
-                const res = await fetch(`${backendUrl}/api/blogs`)
-                
-                if (!res.ok) {
-                    throw new Error(`HTTP error! status: ${res.status}`);
-                }
-
-                const contentType = res.headers.get("content-type");
-                if (!contentType || !contentType.includes("application/json")) {
-                    const text = await res.text();
-                    console.error("Received non-JSON response:", text.substring(0, 100));
-                    throw new Error("Expected JSON response but received something else");
-                }
-
-                const data = await res.json()
-                if (data.success && data.data?.data) {
-                    setBlogs(data.data.data.slice(0, 3))
-                } else {
-                    setBlogs(BLOG_POSTS.slice(0, 3))
-                }
-            } catch (error) {
-                console.error("Error fetching blogs for Awareness section:", error)
-                setBlogs(BLOG_POSTS.slice(0, 3))
-            }
-        }
-        fetchBlogs()
-    }, [])
+export default async function Awareness() {
+    const blogs = (await getAllPosts()).slice(0, 3).map(toCardPost)
 
     return (
         <section className="px-6 md:px-16 max-w-7xl mx-auto">
@@ -65,8 +31,8 @@ export default function Awareness() {
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {blogs.map((blog, blogIndex) => (
-                    <BlogCard key={blog.id || blogIndex} {...blog} />
+                {blogs.map((blog) => (
+                    <BlogCard key={blog.slug} {...blog} />
                 ))}
             </div>
         </section>

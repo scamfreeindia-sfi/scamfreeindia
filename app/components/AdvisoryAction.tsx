@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import LeadPopup from "./LeadPopup";
+import LeadPopup from "./LazyLeadPopup";
 
 export default function AdvisoryAction() {
     const [open, setOpen] = useState(false);

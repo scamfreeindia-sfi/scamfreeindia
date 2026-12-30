@@ -22,7 +22,7 @@ export default function Header() {
                 <Link href="/" className="flex items-center gap-1.5 sm:gap-2 group">
                     <div className={`rounded-full w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center overflow-hidden shadow-sm shadow-[#FFA500]/20 transition-transform group-hover:scale-105 ${isLawyerPage ? "bg-white" : "bg-white/5"}`}>
                         <Image
-                            src={isLawyerPage ? "/lawyer.png" : "/logo.png"}
+                            src={isLawyerPage ? "/lawyer.webp" : "/logo.webp"}
                             alt={isLawyerPage ? "Inventour Legal LLP Logo" : "ScamFreeIndia Logo"}
                             width={48}
                             height={48}
