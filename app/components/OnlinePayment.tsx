@@ -10,7 +10,9 @@ const MAX_CHECKS = 40 // about 2 minutes
 const MAX_CHECKS_WITHOUT_TRY = 5
 
 const inputClass =
-    "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+    "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+
+const linkClass = "font-semibold text-[#10264B] underline decoration-amber-500 decoration-2 underline-offset-4"
 
 const rupees = (amount: string | number) =>
     new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(amount))
@@ -24,7 +26,7 @@ export default function OnlinePayment() {
     const order = params.get("order")
 
     return (
-        <section aria-label="Pay online" className="mb-8 rounded-3xl border border-slate-200/90 bg-white p-6 text-slate-800 shadow-2xl sm:p-10">
+        <section aria-label="Pay online" className="overflow-hidden rounded-3xl border border-amber-200 bg-white text-slate-800 shadow-xl shadow-amber-900/5">
             {token ? <PaymentLink key={`${token}-${order}`} token={token} order={order} /> : <PaymentForm />}
         </section>
     )
@@ -74,13 +76,13 @@ function PaymentLink({ token, order }: { token: string; order: string | null }) 
 
     if (!payment) {
         return error ? (
-            <div role="alert">
-                <h2 className="text-xl font-bold text-slate-900">We could not open this payment</h2>
+            <div role="alert" className="p-6 sm:p-10">
+                <h2 className="text-xl font-bold text-[#10264B]">We could not open this payment</h2>
                 <p className="mt-2 text-slate-600">{error}</p>
-                <button type="button" onClick={retry} className="mt-4 cursor-pointer font-semibold text-emerald-700 underline">Try again</button>
+                <button type="button" onClick={retry} className={`mt-4 cursor-pointer ${linkClass}`}>Try again</button>
             </div>
         ) : (
-            <p role="status" className="text-slate-600">Loading your payment...</p>
+            <p role="status" className="p-6 text-slate-600 sm:p-10">Loading your payment...</p>
         )
     }
 
@@ -91,12 +93,12 @@ function PaymentLink({ token, order }: { token: string; order: string | null }) 
     const waiting = wait === "bank" || (wait === "try" && checking)
 
     return (
-        <div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
-            <div>
-                <p className="text-sm text-slate-500">{payment.reference}</p>
-                <h2 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{payment.title}</h2>
+        <Panels side={
+            <>
+                <p className="text-sm text-slate-600">{payment.reference}</p>
+                <h2 className="mt-1 text-xl font-bold text-[#10264B] sm:text-2xl">{payment.title}</h2>
                 <p className="mt-1 text-sm text-slate-600">For {payment.customer_name}</p>
-                <dl className="mt-6 divide-y divide-slate-200 border-y border-slate-200 text-sm sm:text-base">
+                <dl className="mt-6 divide-y divide-amber-200 border-y border-amber-200 text-sm sm:text-base">
                     {split && payment.installments.map((installment) => (
                         <div key={installment.number} className="flex justify-between gap-4 py-3">
                             <dt className="text-slate-600">
@@ -116,9 +118,9 @@ function PaymentLink({ token, order }: { token: string; order: string | null }) 
                         <dd className="font-bold text-slate-900">{rupees(payment.total_amount)}</dd>
                     </div>
                 </dl>
-            </div>
-
-            <div className="flex flex-col justify-center">
+            </>
+        }>
+            <div className="flex h-full flex-col justify-center">
                 <div aria-live="polite">
                     {payment.order?.status === "PAID" ? (
                         <Notice tone="good" title={`Payment of ${rupees(payment.order.amount)} received`}>
@@ -151,7 +153,7 @@ function PaymentLink({ token, order }: { token: string; order: string | null }) 
                     />
                 ) : null}
             </div>
-        </div>
+        </Panels>
     )
 }
 
@@ -182,19 +184,24 @@ function PaymentForm() {
     }
 
     return (
-        <div className="grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16">
-            <div>
-                <p className="text-sm text-slate-500">Pay to</p>
-                <h2 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">Inventour Legal LLP</h2>
-                <p className="mt-4 text-sm text-slate-600">Enter the amount our team told you. On the next page you can pay by UPI, card or net banking.</p>
-                <p className="mt-4 text-sm text-slate-600">Did we send you a payment link? Please use that link instead.</p>
-                <p className="mt-4 text-sm text-slate-600">Not sure how much to pay? <Link href="/contact" className="font-semibold text-emerald-700 underline">Contact us</Link></p>
-            </div>
-            <div className="lg:border-l lg:border-slate-200 lg:pl-16">
-                <h3 className="text-lg font-bold text-slate-900">Payment details</h3>
+        <Panels side={
+            <>
+                <p className="text-sm text-slate-600">Pay to</p>
+                <h2 className="mt-1 text-xl font-bold text-[#10264B] sm:text-2xl">Inventour Legal LLP</h2>
+                <p className="mt-1 text-sm text-slate-600">LLPIN: ACD-2916</p>
+                <p className="mt-6 border-t border-amber-200 pt-6 text-sm text-slate-600">You pay</p>
+                <p className="mt-1 break-words text-4xl font-extrabold tracking-tight text-[#10264B] sm:text-5xl">{rupees(Number(amount) || 0)}</p>
+                <div className="mt-6 space-y-3 border-t border-amber-200 pt-6 text-sm text-slate-700">
+                    <p>Enter the amount our team told you. On the next page you can pay by UPI, card or net banking.</p>
+                    <p>Did we send you a payment link? Please use that link instead.</p>
+                    <p>Not sure how much to pay? <Link href="/contact" className={linkClass}>Contact us</Link></p>
+                </div>
+            </>
+        }>
+                <h3 className="text-xl font-bold text-[#10264B]">Payment details</h3>
                 <PayForm label={Number(amount) > 0 ? `Pay ${rupees(amount)}` : "Pay now"} onPay={pay}>
-                    <div className="mb-6 grid gap-4">
-                        <label className="text-sm font-semibold text-slate-700">Amount
+                    <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Amount
                             <span className="relative mt-1.5 block">
                                 <span aria-hidden="true" className="absolute inset-y-0 left-4 flex items-center text-xl text-slate-500">₹</span>
                                 <input name="amount" inputMode="decimal" autoComplete="off" required maxLength={9} pattern="\d+(\.\d{1,2})?" title="Amount in rupees, for example 1500" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ""))} className={`${inputClass} pl-10 text-xl font-bold`} />
@@ -206,18 +213,28 @@ function PaymentForm() {
                         <label className="text-sm font-semibold text-slate-700">Mobile number
                             <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required pattern="(\+?91[\s\-]?|0)?[6-9]\d{4}\s?\d{5}" title="10 digit mobile number" className={`${inputClass} mt-1.5 font-normal`} />
                         </label>
-                        <label className="text-sm font-semibold text-slate-700">Email for your agreement
+                        <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Email for your agreement
                             <input name="email" type="email" autoComplete="email" required maxLength={100} className={`${inputClass} mt-1.5 font-normal`} />
                         </label>
                     </div>
                 </PayForm>
-            </div>
+        </Panels>
+    )
+}
+
+/** What is being paid on the left, the form or result on the right. */
+function Panels({ side, children }: { side: React.ReactNode; children: React.ReactNode }) {
+    return (
+        <div className="grid lg:grid-cols-[2fr_3fr]">
+            <div className="min-w-0 border-b border-amber-200 bg-amber-50 p-6 sm:p-10 lg:border-b-0 lg:border-r">{side}</div>
+            <div className="min-w-0 p-6 sm:p-10">{children}</div>
         </div>
     )
 }
 
 function PayForm({ label, onPay, children }: { label: string; onPay: (form: FormData) => Promise<void>; children?: React.ReactNode }) {
     const [busy, setBusy] = useState(false)
+    const [accepted, setAccepted] = useState(false)
     const [error, setError] = useState("")
 
     // Coming back with the browser's back button restores the page as it was, still busy
@@ -229,7 +246,7 @@ function PayForm({ label, onPay, children }: { label: string; onPay: (form: Form
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
-        if (busy) return
+        if (busy || !accepted) return
         setBusy(true)
         setError("")
         try {
@@ -243,17 +260,18 @@ function PayForm({ label, onPay, children }: { label: string; onPay: (form: Form
     return (
         <form onSubmit={submit} className="mt-6">
             {children}
-            <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-600">
-                <input type="checkbox" required className="mt-0.5 h-4 w-4 accent-emerald-700" />
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 text-sm text-slate-700 has-checked:border-amber-500 has-checked:bg-amber-50">
+                <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="h-5 w-5 shrink-0 accent-amber-600" />
                 <span>
-                    I accept the <Link href="/terms-and-conditions" target="_blank" className="font-semibold text-slate-900 underline">terms</Link> and the{" "}
-                    <Link href="/refund-policy" target="_blank" className="font-semibold text-slate-900 underline">refund policy</Link>.
+                    I accept the <Link href="/terms-and-conditions" target="_blank" className={linkClass}>terms and conditions</Link> and the{" "}
+                    <Link href="/refund-policy" target="_blank" className={linkClass}>refund policy</Link>.
                 </span>
             </label>
             {error && <p role="alert" className="mt-4 text-sm font-semibold text-red-700">{error}</p>}
-            <button type="submit" disabled={busy} className="mt-5 w-full cursor-pointer rounded-xl bg-emerald-700 px-8 py-3.5 text-base font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
+            <button type="submit" disabled={busy || !accepted} aria-describedby={accepted ? undefined : "terms-hint"} className={`mt-5 w-full rounded-xl bg-brand-green px-8 py-4 text-base font-extrabold text-black transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10264B] focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-600 disabled:hover:brightness-100 ${busy ? "cursor-wait" : "cursor-pointer disabled:cursor-not-allowed"}`}>
                 {busy ? "Opening secure payment..." : label}
             </button>
+            {!accepted && <p id="terms-hint" className="mt-3 text-center text-sm text-slate-600">Accept the terms above to continue.</p>}
         </form>
     )
 }
