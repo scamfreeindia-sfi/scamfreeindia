@@ -1,7 +1,7 @@
 import { cache } from "react"
 import { BLOG_POSTS } from "@/app/blog/data"
 
-const API_URL = process.env.API_URL || "http://127.0.0.1:8000/"
+const API_URL = (process.env.API_URL || "https://scamfreeind.in").replace(/\/+$/, "")
 const MAX_ATTEMPTS = 3
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- CMS posts and static posts have different shapes */
